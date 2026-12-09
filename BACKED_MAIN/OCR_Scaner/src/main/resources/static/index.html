@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OCR Medical Report Scanner</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
+            --border: #cbd5e1;
+            --text: #0f172a;
+            --muted: #475569;
+            --primary: #0284c7;
+            --primary-soft: #e0f2fe;
+            --normal: #16a34a;
+            --normal-bg: #dcfce7;
+            --high: #d97706;
+            --high-bg: #fef3c7;
+            --low: #2563eb;
+            --low-bg: #dbeafe;
+            --critical: #dc2626;
+            --critical-bg: #fee2e2;
+            --unknown: #64748b;
+            --unknown-bg: #e2e8f0;
+        }
+        body.large-mode {
+            font-size: 19px;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+        }
+        header {
+            background: linear-gradient(135deg, #0369a1, #0f766e);
+            color: #ffffff;
+            padding: 1rem 1.75rem;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+        }
+        header h1 { margin: 0; font-size: 1.4rem; }
+        header .subtitle { font-size: 0.9rem; opacity: 0.9; }
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .toolbar select, .toolbar button {
+            padding: 0.5rem 0.85rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.35);
+            background: rgba(255,255,255,0.16);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 0.92rem;
+            cursor: pointer;
+        }
+        .toolbar select option { color: #0f172a; background: #ffffff; }
+        .layout {
+            max-width: 1340px;
+            margin: 1.5rem auto;
+            padding: 0 1.25rem;
+            display: grid;
+            grid-template-columns: 340px 1fr;
+            gap: 1.5rem;
+        }
+        @media (max-width: 980px) {
+            .layout { grid-template-columns: 1fr; }
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.25rem;
+            margin-bottom: 1.25rem;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+        }
+        .card h2 {
+            margin: 0 0 0.85rem 0;
+            font-size: 1.12rem;
+            color: var(--primary);
+        }
+        .dropzone {
+            border: 2px dashed #5eead4;
+            border-radius: 18px;
+            padding: 1.5rem 1.75rem;
+            cursor: pointer;
+            background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 55%, #eff6ff 100%);
+            transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.08);
+        }
+        .dropzone:hover, .dropzone.dragover {
+            border-color: #0d9488;
+            box-shadow: 0 6px 20px rgba(13, 148, 136, 0.14);
+            transform: translateY(-1px);
+        }
+        .upload-illustration {
+            flex: 0 0 auto;
+            width: 150px;
+            height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .upload-copy {
+            flex: 1 1 260px;
+            text-align: center;
+        }
+        .upload-copy h3 {
+            margin: 0.35rem 0 0.25rem 0;
+            font-size: 1.45rem;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .upload-copy p {
+            margin: 0 0 1rem 0;
+            color: #334155;
+            font-size: 0.96rem;
+        }
+        .choose-files-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.72rem 1.65rem;
+            border: none;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #0d9488, #0f766e);
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(13, 148, 136, 0.3);
+        }
+        .choose-files-btn:hover {
+            background: linear-gradient(135deg, #0f766e, #115e59);
+        }
+        .upload-formats {
+            margin-top: 0.75rem;
+            font-size: 0.85rem;
+            color: #475569;
+            font-weight: 500;
+        }
+        .selected-files-list {
+            margin-top: 0.75rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            justify-content: center;
+        }
+        .file-chip {
+            background: #ffffff;
+            border: 1px solid #99f6e4;
+            color: #0f766e;
+            padding: 0.25rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 700;
+        }
+        textarea {
+            width: 100%;
+            margin-top: 0.75rem;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 10px;
+            padding: 0.7rem;
+            font-family: inherit;
+            font-size: 0.95rem;
+            resize: vertical;
+        }
+        .primary-btn {
+            width: 100%;
+            margin-top: 0.85rem;
+            padding: 0.85rem 1rem;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #0284c7, #0d9488);
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.3rem 0.8rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+        .status-NORMAL { background: var(--normal-bg); color: var(--normal); }
+        .status-HIGH, .status-ATTENTION_NEEDED { background: var(--high-bg); color: var(--high); }
+        .status-LOW { background: var(--low-bg); color: var(--low); }
+        .status-CRITICAL { background: var(--critical-bg); color: var(--critical); }
+        .status-UNKNOWN { background: var(--unknown-bg); color: var(--unknown); }
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.75rem;
+            margin: 1rem 0;
+        }
+        @media (max-width: 720px) { .summary-stats { grid-template-columns: repeat(2, 1fr); } }
+        .stat-box {
+            border-radius: 12px;
+            padding: 0.85rem;
+            text-align: center;
+            font-weight: 700;
+        }
+        .stat-num { font-size: 1.65rem; display: block; }
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1.25rem;
+        }
+        .chart-box {
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        .chart-box h3 {
+            margin: 0 0 0.65rem 0;
+            font-size: 0.98rem;
+            text-align: center;
+            color: var(--text);
+        }
+        .chart-wrap { position: relative; height: 240px; }
+        .metric-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+            gap: 1rem;
+        }
+        .metric-card {
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 1rem;
+            background: var(--surface-soft);
+        }
+        .metric-card.border-NORMAL { border-color: #86efac; }
+        .metric-card.border-HIGH { border-color: #fcd34d; }
+        .metric-card.border-LOW { border-color: #93c5fd; }
+        .metric-card.border-CRITICAL { border-color: #fca5a5; }
+        .gauge-track {
+            position: relative;
+            height: 14px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #93c5fd 0%, #93c5fd 25%, #86efac 25%, #86efac 75%, #fcd34d 75%, #fca5a5 100%);
+            margin: 0.75rem 0 0.4rem 0;
+        }
+        .gauge-dot {
+            position: absolute;
+            top: -4px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #0f172a;
+            border: 3px solid #ffffff;
+            transform: translateX(-50%);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        .gauge-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--muted);
+            font-weight: 600;
+        }
+        .analogy-box {
+            margin-top: 0.55rem;
+            padding: 0.55rem 0.75rem;
+            border-radius: 8px;
+            background: #eff6ff;
+            border-left: 4px solid var(--primary);
+            font-size: 0.9rem;
+        }
+        .history-item {
+            padding: 0.75rem;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--surface-soft);
+            margin-bottom: 0.65rem;
+            cursor: pointer;
+        }
+        .history-item:hover { border-color: var(--primary); background: var(--primary-soft); }
+        .alert {
+            padding: 0.85rem 1rem;
+            border-radius: 10px;
+            margin-bottom: 1rem;
+            font-weight: 600;
+        }
+        .alert-warn { background: var(--high-bg); border: 1px solid var(--high); color: #92400e; }
+        .alert-error { background: var(--critical-bg); border: 1px solid var(--critical); color: #991b1b; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+        .disclaimer { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--border); padding-top: 0.75rem; margin-top: 1rem; }
+    </style>
+</head>
+<body>
+<header>
+    <div>
+        <h1 id="appTitle">OCR Medical Report Scanner</h1>
+        <div class="subtitle" id="appSubtitle">Easy-to-Read Health Visuals &amp; Multilingual Analysis</div>
+    </div>
+    <div class="toolbar">
+        <label for="langSelect" style="font-weight:600; font-size:0.9rem;" id="langLabel">Language:</label>
+        <select id="langSelect">
+            <option value="en">English</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="te">తెలుగు (Telugu)</option>
+            <option value="fr">Français (French)</option>
+            <option value="es">Español (Spanish)</option>
+        </select>
+        <button type="button" id="largeModeBtn">A+ Easy Read</button>
+    </div>
+</header>
+
+<div class="layout">
+    <aside>
+        <div class="card">
+            <h2 id="historyHeading">Saved Reports</h2>
+            <div id="historyList"><span style="color: var(--muted);">Loading...</span></div>
+        </div>
+    </aside>
+
+    <main>
+        <div class="card">
+            <div class="dropzone" id="dropzone">
+                <div class="upload-illustration" aria-hidden="true">
+                    <svg viewBox="0 0 180 180" width="150" height="150" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="clipGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#38bdf8"/>
+                                <stop offset="100%" stop-color="#0369a1"/>
+                            </linearGradient>
+                            <linearGradient id="ecgGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#38bdf8"/>
+                                <stop offset="100%" stop-color="#06b6d4"/>
+                            </linearGradient>
+                            <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+                                <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#0284c7" flood-opacity="0.18"/>
+                            </filter>
+                        </defs>
+                        <!-- Soft background blobs -->
+                        <circle cx="95" cy="92" r="64" fill="#bae6fd" opacity="0.45"/>
+                        <circle cx="52" cy="118" r="34" fill="#a5f3fc" opacity="0.45"/>
+                        <!-- Clipboard body -->
+                        <g transform="rotate(-7 90 95)" filter="url(#softShadow)">
+                            <rect x="34" y="34" width="104" height="126" rx="14" fill="#0369a1"/>
+                            <rect x="40" y="32" width="104" height="126" rx="14" fill="#ffffff" stroke="#e0f2fe" stroke-width="2"/>
+                            <!-- Top clip -->
+                            <rect x="68" y="20" width="48" height="20" rx="6" fill="url(#clipGrad)"/>
+                            <circle cx="92" cy="24" r="5" fill="#7dd3fc"/>
+                            <!-- Red medical cross badge -->
+                            <circle cx="92" cy="64" r="15" fill="#ef4444"/>
+                            <rect x="89" y="55" width="6" height="18" rx="2" fill="#ffffff"/>
+                            <rect x="83" y="61" width="18" height="6" rx="2" fill="#ffffff"/>
+                            <!-- Report lines -->
+                            <rect x="54" y="90" width="76" height="6" rx="3" fill="#bae6fd"/>
+                            <rect x="54" y="103" width="66" height="6" rx="3" fill="#bae6fd"/>
+                            <rect x="54" y="116" width="40" height="6" rx="3" fill="#bae6fd"/>
+                            <!-- ECG heartbeat box -->
+                            <rect x="92" y="114" width="42" height="28" rx="7" fill="url(#ecgGrad)"/>
+                            <polyline points="96,128 103,128 107,120 112,136 117,122 121,128 130,128" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </g>
+                    </svg>
+                </div>
+
+                <div class="upload-copy">
+                    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/>
+                        <path d="M12 12v9"/>
+                        <path d="m8 16 4-4 4 4"/>
+                    </svg>
+                    <h3 id="uploadHeading">Upload Your Medical Reports</h3>
+                    <p id="fileLabel">Drag &amp; drop files here or click to browse</p>
+                    <button type="button" class="choose-files-btn" id="chooseFilesBtn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="17 8 12 3 7 8"/>
+                            <line x1="12" y1="3" x2="12" y2="15"/>
+                        </svg>
+                        <span id="chooseFilesText">Choose Files</span>
+                    </button>
+                    <div class="upload-formats" id="uploadFormats">Supports: PDF, JPG, PNG &nbsp;|&nbsp; Upload multiple files</div>
+                    <div class="selected-files-list" id="selectedFilesList"></div>
+                    <input type="file" id="fileInput" accept="image/*,.pdf" multiple hidden />
+                </div>
+            </div>
+
+            <textarea id="notesInput" rows="2" placeholder="Optional notes (e.g., age, fasting test)..."></textarea>
+            <button id="analyzeBtn" class="primary-btn" disabled>Analyze &amp; Save Report</button>
+        </div>
+
+        <div id="statusBanner"></div>
+        <div id="emptyState" class="card">
+            <h2 id="readyHeading">Ready to Scan Your Report</h2>
+            <p id="readyDesc" style="color: var(--muted);">
+                Choose your preferred language above, upload a lab report photo or PDF, and get simple explanations and colorful charts showing what is Normal, High, or Low.
+            </p>
+        </div>
+
+        <div id="resultContainer" style="display: none;">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                    <h2 id="reportTitle" style="margin:0;">Medical Report</h2>
+                    <span id="overallBadge" class="badge"></span>
+                </div>
+                <p id="patientMeta" style="color: var(--muted); font-size: 0.9rem; margin: 0.4rem 0;"></p>
+                <p id="plainSummary" style="font-size: 1.08rem; font-weight: 500;"></p>
+
+                <div class="summary-stats">
+                    <div class="stat-box status-NORMAL"><span class="stat-num" id="cntNormal">0</span><span id="lblNormal">Normal</span></div>
+                    <div class="stat-box status-HIGH"><span class="stat-num" id="cntHigh">0</span><span id="lblHigh">High</span></div>
+                    <div class="stat-box status-LOW"><span class="stat-num" id="cntLow">0</span><span id="lblLow">Low</span></div>
+                    <div class="stat-box status-CRITICAL"><span class="stat-num" id="cntCritical">0</span><span id="lblCritical">Critical</span></div>
+                </div>
+
+                <div class="grid-2">
+                    <div>
+                        <h3 id="findingsHeading" style="font-size:1rem; color:var(--primary);">Key Findings</h3>
+                        <ul id="findingsList" style="padding-left:1.2rem; margin:0;"></ul>
+                    </div>
+                    <div>
+                        <h3 id="recsHeading" style="font-size:1rem; color:var(--primary);">Next Steps</h3>
+                        <ul id="recommendationsList" style="padding-left:1.2rem; margin:0;"></ul>
+                    </div>
+                </div>
+                <div id="disclaimerText" class="disclaimer"></div>
+            </div>
+
+            <div class="card">
+                <h2 id="chartsHeading">Visual Health Charts</h2>
+                <div class="charts-grid">
+                    <div class="chart-box">
+                        <h3 id="chart1Title">Overall Balance</h3>
+                        <div class="chart-wrap"><canvas id="doughnutChart"></canvas></div>
+                    </div>
+                    <div class="chart-box">
+                        <h3 id="chart2Title">Safe-Zone Comparison (%)</h3>
+                        <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+                    </div>
+                    <div class="chart-box">
+                        <h3 id="chart3Title">Health Snapshot</h3>
+                        <div class="chart-wrap"><canvas id="polarChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2 id="metricsHeading">Easy-to-Understand Test Results</h2>
+                <div class="metric-cards" id="metricCards"></div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const I18N = {
+        en: {
+            appTitle: "OCR Medical Report Scanner",
+            appSubtitle: "Easy-to-Read Health Visuals & Multilingual Analysis",
+            langLabel: "Language:",
+            uploadHeading: "1. Upload Medical Report",
+            filePrompt: "Drop report image or PDF here, or click to select",
+            notesPlaceholder: "Optional notes (e.g., age, fasting test)...",
+            analyzeBtn: "Analyze & Save Report",
+            analyzingBtn: "Analyzing Report...",
+            historyHeading: "2. Saved Reports",
+            readyHeading: "Ready to Scan Your Report",
+            readyDesc: "Choose your preferred language above, upload a lab report photo or PDF, and get simple explanations and colorful charts showing what is Normal, High, or Low.",
+            findingsHeading: "Key Findings",
+            recsHeading: "Next Steps",
+            chartsHeading: "Visual Health Charts",
+            chart1Title: "Overall Balance",
+            chart2Title: "Safe-Zone Comparison (%)",
+            chart3Title: "Health Snapshot",
+            metricsHeading: "Easy-to-Understand Test Results",
+            normal: "Normal", high: "High", low: "Low", critical: "Critical", unknown: "Unknown",
+            safeZone: "Safe Range", lowZone: "Low", highZone: "High",
+            noReports: "No reports saved yet."
+        },
+        ta: {
+            appTitle: "மருத்துவ அறிக்கை OCR ஸ்கேனர்",
+            appSubtitle: "எளிமையான உடல்நல வரைபடங்கள் & பல மொழி விளக்கம்",
+            langLabel: "மொழி:",
+            uploadHeading: "1. மருத்துவ அறிக்கையை பதிவேற்றவும்",
+            filePrompt: "அறிக்கை படம் அல்லது PDF-ஐ இங்கே விடவும் அல்லது கிளிக் செய்யவும்",
+            notesPlaceholder: "கூடுதல் குறிப்புகள் (வயது, உணவு முன் பரிசோதனை)...",
+            analyzeBtn: "ஆய்வு செய்து சேமிக்கவும்",
+            analyzingBtn: "ஆய்வு செய்யப்படுகிறது...",
+            historyHeading: "2. சேமிக்கப்பட்ட அறிக்கைகள்",
+            readyHeading: "அறிக்கையை ஸ்கேன் செய்யத் தயார்",
+            readyDesc: "மேலே உங்கள் மொழியைத் தேர்ந்தெடுத்து, மருத்துவ அறிக்கையைப் பதிவேற்றவும். சாதாரண, அதிகம், குறைவு அளவுகளை எளிதில் காணலாம்.",
+            findingsHeading: "முக்கிய முடிவுகள்",
+            recsHeading: "அடுத்த படிகள்",
+            chartsHeading: "உடல்நல வரைபடங்கள்",
+            chart1Title: "மொத்த சமநிலை",
+            chart2Title: "பாதுகாப்பான அளவு ஒப்பீடு (%)",
+            chart3Title: "உடல்நல சுருக்கம்",
+            metricsHeading: "எளிமையான பரிசோதனை முடிவுகள்",
+            normal: "சாதாரணம்", high: "அதிகம்", low: "குறைவு", critical: "அவசரம்", unknown: "தெரியாது",
+            safeZone: "சாதாரண அளவு", lowZone: "குறைவு", highZone: "அதிகம்",
+            noReports: "இன்னும் அறிக்கைகள் எதுவும் சேமிக்கப்படவில்லை."
+        },
+        hi: {
+            appTitle: "मेडिकल रिपोर्ट OCR स्कैनर",
+            appSubtitle: "सरल स्वास्थ्य चार्ट और बहुभाषी विश्लेषण",
+            langLabel: "भाषा:",
+            uploadHeading: "1. मेडिकल रिपोर्ट अपलोड करें",
+            filePrompt: "रिपोर्ट की फोटो या PDF यहाँ डालें, या चुनने के लिए क्लिक करें",
+            notesPlaceholder: "अतिरिक्त जानकारी (जैसे उम्र, खाली पेट जांच)...",
+            analyzeBtn: "विश्लेषण करें और सहेजें",
+            analyzingBtn: "विश्लेषण हो रहा है...",
+            historyHeading: "2. सहेजी गई रिपोर्ट",
+            readyHeading: "रिपोर्ट स्कैन करने के लिए तैयार",
+            readyDesc: "ऊपर अपनी भाषा चुनें और रिपोर्ट अपलोड करें। रंगीन चार्ट और आसान शब्दों में जानें कि कौन सा स्तर सामान्य, अधिक या कम है।",
+            findingsHeading: "मुख्य निष्कर्ष",
+            recsHeading: "अगले कदम",
+            chartsHeading: "स्वास्थ्य चार्ट",
+            chart1Title: "समग्र संतुलन",
+            chart2Title: "सुरक्षित सीमा तुलना (%)",
+            chart3Title: "स्वास्थ्य झलक",
+            metricsHeading: "आसान भाषा में जांच परिणाम",
+            normal: "सामान्य", high: "अधिक", low: "कम", critical: "गंभीर", unknown: "अज्ञात",
+            safeZone: "सुरक्षित सीमा", lowZone: "कम", highZone: "अधिक",
+            noReports: "अभी तक कोई रिपोर्ट सहेजी नहीं गई है।"
+        },
+        te: {
+            appTitle: "మెడికల్ రిపోర్ట్ OCR స్కానర్",
+            appSubtitle: "సులభమైన ఆరోగ్య గ్రాఫ్‌లు & బహుభాషా వివరణ",
+            langLabel: "భాష:",
+            uploadHeading: "1. మెడికల్ రిపోర్ట్ అప్‌లోడ్ చేయండి",
+            filePrompt: "రిపోర్ట్ ఫోటో లేదా PDF ఇక్కడ వేయండి లేదా క్లిక్ చేయండి",
+            notesPlaceholder: "అదనపు వివరాలు (వయసు, ఉపవాస పరీక్ష)...",
+            analyzeBtn: "విశ్లేషించి సేవ్ చేయండి",
+            analyzingBtn: "విశ్లేషిస్తోంది...",
+            historyHeading: "2. సేవ్ చేసిన రిపోర్ట్‌లు",
+            readyHeading: "రిపోర్ట్ స్కాన్ చేయడానికి సిద్ధంగా ఉంది",
+            readyDesc: "పైన మీ భాషను ఎంచుకుని రిపోర్ట్ అప్‌లోడ్ చేయండి. సాధారణం, ఎక్కువ లేదా తక్కువ స్థాయిలను సులభంగా చూడండి.",
+            findingsHeading: "ముఖ్య అంశాలు",
+            recsHeading: "తదుపరి సూచనలు",
+            chartsHeading: "ఆరోగ్య గ్రాఫ్‌లు",
+            chart1Title: "మొత్తం సమతుల్యత",
+            chart2Title: "సురక్షిత స్థాయి పోలిక (%)",
+            chart3Title: "ఆరోగ్య సారాంశం",
+            metricsHeading: "సులభమైన పరీక్ష ఫలితాలు",
+            normal: "సాధారణం", high: "ఎక్కువ", low: "తక్కువ", critical: "అత్యవసరం", unknown: "తెలియదు",
+            safeZone: "సురక్షిత పరిధి", lowZone: "తక్కువ", highZone: "ఎక్కువ",
+            noReports: "ఇంకా రిపోర్ట్‌లు సేవ్ చేయబడలేదు."
+        },
+        fr: {
+            appTitle: "Scanner Médical OCR",
+            appSubtitle: "Graphiques simples et analyse multilingue",
+            langLabel: "Langue :",
+            uploadHeading: "1. Télécharger un bilan médical",
+            filePrompt: "Déposez une image ou un PDF ici, ou cliquez pour choisir",
+            notesPlaceholder: "Notes optionnelles (âge, à jeun)...",
+            analyzeBtn: "Analyser et enregistrer",
+            analyzingBtn: "Analyse en cours...",
+            historyHeading: "2. Bilans enregistrés",
+            readyHeading: "Prêt à analyser votre bilan",
+            readyDesc: "Choisissez votre langue ci-dessus, importez votre bilan et visualisez facilement les valeurs Normales, Élevées ou Basses.",
+            findingsHeading: "Points clés",
+            recsHeading: "Prochaines étapes",
+            chartsHeading: "Graphiques de santé",
+            chart1Title: "Équilibre global",
+            chart2Title: "Comparaison zone sûre (%)",
+            chart3Title: "Aperçu santé",
+            metricsHeading: "Résultats faciles à comprendre",
+            normal: "Normal", high: "Élevé", low: "Bas", critical: "Critique", unknown: "Inconnu",
+            safeZone: "Zone sûre", lowZone: "Bas", highZone: "Élevé",
+            noReports: "Aucun bilan enregistré."
+        },
+        es: {
+            appTitle: "Escáner Médico OCR",
+            appSubtitle: "Gráficos claros y análisis multilingüe",
+            langLabel: "Idioma:",
+            uploadHeading: "1. Subir informe médico",
+            filePrompt: "Suelte una imagen o PDF aquí, o haga clic para seleccionar",
+            notesPlaceholder: "Notas opcionales (edad, en ayunas)...",
+            analyzeBtn: "Analizar y guardar",
+            analyzingBtn: "Analizando...",
+            historyHeading: "2. Informes guardados",
+            readyHeading: "Listo para escanear su informe",
+            readyDesc: "Elija su idioma arriba, suba su informe y vea con gráficos sencillos qué valores están Normales, Altos o Bajos.",
+            findingsHeading: "Hallazgos clave",
+            recsHeading: "Próximos pasos",
+            chartsHeading: "Gráficos de salud",
+            chart1Title: "Balance general",
+            chart2Title: "Comparación zona segura (%)",
+            chart3Title: "Resumen de salud",
+            metricsHeading: "Resultados fáciles de entender",
+            normal: "Normal", high: "Alto", low: "Bajo", critical: "Crítico", unknown: "Desconocido",
+            safeZone: "Rango seguro", lowZone: "Bajo", highZone: "Alto",
+            noReports: "Aún no hay informes guardados."
+        }
+    };
+
+    const langSelect = document.getElementById('langSelect');
+    const largeModeBtn = document.getElementById('largeModeBtn');
+    const dropzone = document.getElementById('dropzone');
+    const chooseFilesBtn = document.getElementById('chooseFilesBtn');
+    const fileInput = document.getElementById('fileInput');
+    const fileLabel = document.getElementById('fileLabel');
+    const selectedFilesList = document.getElementById('selectedFilesList');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const notesInput = document.getElementById('notesInput');
+    const statusBanner = document.getElementById('statusBanner');
+    const historyList = document.getElementById('historyList');
+
+    let selectedFiles = [];
+    let lastAnalysis = null;
+    let charts = { doughnut: null, bar: null, polar: null };
+
+    function t(key) {
+        const lang = langSelect.value || 'en';
+        return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+    }
+
+    function applyTranslations() {
+        document.getElementById('appTitle').textContent = t('appTitle');
+        document.getElementById('appSubtitle').textContent = t('appSubtitle');
+        document.getElementById('langLabel').textContent = t('langLabel');
+        if (langSelect.value === 'en') {
+            document.getElementById('uploadHeading').textContent = 'Upload Your Medical Reports';
+            fileLabel.textContent = 'Drag & drop files here or click to browse';
+        } else {
+            document.getElementById('uploadHeading').textContent = t('uploadHeading');
+            fileLabel.textContent = t('filePrompt');
+        }
+        notesInput.placeholder = t('notesPlaceholder');
+        analyzeBtn.textContent = t('analyzeBtn');
+        document.getElementById('historyHeading').textContent = t('historyHeading');
+        document.getElementById('readyHeading').textContent = t('readyHeading');
+        document.getElementById('readyDesc').textContent = t('readyDesc');
+        document.getElementById('findingsHeading').textContent = t('findingsHeading');
+        document.getElementById('recsHeading').textContent = t('recsHeading');
+        document.getElementById('chartsHeading').textContent = t('chartsHeading');
+        document.getElementById('chart1Title').textContent = t('chart1Title');
+        document.getElementById('chart2Title').textContent = t('chart2Title');
+        document.getElementById('chart3Title').textContent = t('chart3Title');
+        document.getElementById('metricsHeading').textContent = t('metricsHeading');
+        document.getElementById('lblNormal').textContent = t('normal');
+        document.getElementById('lblHigh').textContent = t('high');
+        document.getElementById('lblLow').textContent = t('low');
+        document.getElementById('lblCritical').textContent = t('critical');
+        if (lastAnalysis) renderAnalysis(lastAnalysis);
+    }
+
+    langSelect.addEventListener('change', applyTranslations);
+    largeModeBtn.addEventListener('click', () => document.body.classList.toggle('large-mode'));
+
+    chooseFilesBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+    });
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) selectFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length) selectFiles(fileInput.files);
+    });
+
+    function selectFiles(fileList) {
+        selectedFiles = Array.from(fileList);
+        selectedFilesList.innerHTML = '';
+        selectedFiles.forEach((f) => {
+            const chip = document.createElement('span');
+            chip.className = 'file-chip';
+            chip.textContent = `${f.name} (${Math.round(f.size / 1024)} KB)`;
+            selectedFilesList.appendChild(chip);
+        });
+        analyzeBtn.disabled = selectedFiles.length === 0;
+    }
+
+    analyzeBtn.addEventListener('click', async () => {
+        if (!selectedFiles.length) return;
+        analyzeBtn.disabled = true;
+        analyzeBtn.textContent = t('analyzingBtn');
+        statusBanner.innerHTML = '';
+
+        try {
+            let lastData = null;
+            for (const file of selectedFiles) {
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('language', langSelect.value);
+                if (notesInput.value.trim()) formData.append('notes', notesInput.value.trim());
+
+                const res = await fetch('/api/reports/analyze', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Analysis failed');
+
+                if (data.storageWarning) {
+                    statusBanner.innerHTML = `<div class="alert alert-warn">${escapeHtml(data.storageWarning)}</div>`;
+                }
+                lastData = data;
+            }
+            if (lastData) {
+                renderAnalysis(lastData.analysis);
+                loadHistory();
+            }
+        } catch (err) {
+            statusBanner.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+        } finally {
+            analyzeBtn.disabled = false;
+            analyzeBtn.textContent = t('analyzeBtn');
+        }
+    });
+
+    async function loadHistory() {
+        try {
+            const res = await fetch('/api/reports?limit=15');
+            if (!res.ok) throw new Error('Supabase table not ready or unreachable.');
+            const reports = await res.json();
+            if (!reports.length) {
+                historyList.innerHTML = `<span style="color:var(--muted);">${escapeHtml(t('noReports'))}</span>`;
+                return;
+            }
+            historyList.innerHTML = '';
+            reports.forEach((r) => {
+                const div = document.createElement('div');
+                div.className = 'history-item';
+                div.innerHTML = `
+                    <div style="font-weight:700;">${escapeHtml(r.report_type || r.file_name)}</div>
+                    <div style="font-size:0.82rem; color:var(--muted); margin-top:0.25rem;">
+                        <span class="badge status-${escapeHtml(r.overall_status || 'UNKNOWN')}">${statusIcon(r.overall_status)} ${escapeHtml(statusLabel(r.overall_status))}</span>
+                        &middot; ${escapeHtml((r.language || 'en').toUpperCase())}
+                    </div>
+                `;
+                div.addEventListener('click', () => {
+                    if (r.analysis_json) renderAnalysis(r.analysis_json);
+                });
+                historyList.appendChild(div);
+            });
+        } catch (err) {
+            historyList.innerHTML = `<span style="color:var(--muted);font-size:0.85rem;">${escapeHtml(err.message)}</span>`;
+        }
+    }
+
+    function statusIcon(st) {
+        if (st === 'NORMAL') return '✅';
+        if (st === 'HIGH' || st === 'ATTENTION_NEEDED') return '⬆️';
+        if (st === 'LOW') return '⬇️';
+        if (st === 'CRITICAL') return '⚠️';
+        return 'ℹ️';
+    }
+
+    function statusLabel(st) {
+        if (st === 'NORMAL') return t('normal');
+        if (st === 'HIGH' || st === 'ATTENTION_NEEDED') return t('high');
+        if (st === 'LOW') return t('low');
+        if (st === 'CRITICAL') return t('critical');
+        return t('unknown');
+    }
+
+    function renderAnalysis(a) {
+        lastAnalysis = a;
+        document.getElementById('emptyState').style.display = 'none';
+        document.getElementById('resultContainer').style.display = 'block';
+
+        document.getElementById('reportTitle').textContent = a.reportType || 'Medical Report';
+        const badge = document.getElementById('overallBadge');
+        const st = a.overallStatus || 'UNKNOWN';
+        badge.className = `badge status-${st}`;
+        badge.textContent = `${statusIcon(st)} ${statusLabel(st)}`;
+
+        const p = a.patientInfo || {};
+        document.getElementById('patientMeta').textContent =
+            [p.patientName, p.age ? `Age: ${p.age}` : null, p.gender, p.reportDate, p.labName].filter(Boolean).join(' • ');
+        document.getElementById('plainSummary').textContent = a.plainLanguageSummary || '';
+        document.getElementById('disclaimerText').textContent = a.disclaimer || '';
+
+        fillList('findingsList', a.keyFindings);
+        fillList('recommendationsList', a.recommendations);
+
+        const metrics = a.metrics || [];
+        const counts = { NORMAL: 0, HIGH: 0, LOW: 0, CRITICAL: 0, UNKNOWN: 0 };
+        metrics.forEach(m => { counts[counts[m.status] !== undefined ? m.status : 'UNKNOWN']++; });
+        document.getElementById('cntNormal').textContent = counts.NORMAL;
+        document.getElementById('cntHigh').textContent = counts.HIGH;
+        document.getElementById('cntLow').textContent = counts.LOW;
+        document.getElementById('cntCritical').textContent = counts.CRITICAL;
+
+        renderCharts(metrics, counts);
+        renderMetricCards(metrics);
+    }
+
+    function fillList(id, items) {
+        const el = document.getElementById(id);
+        el.innerHTML = '';
+        (items || []).forEach(item => {
+            const li = document.createElement('li');
+            li.textContent = item;
+            el.appendChild(li);
+        });
+    }
+
+    function renderCharts(metrics, counts) {
+        ['doughnut', 'bar', 'polar'].forEach(k => { if (charts[k]) charts[k].destroy(); });
+
+        const labels = [t('normal'), t('high'), t('low'), t('critical')];
+        const values = [counts.NORMAL, counts.HIGH, counts.LOW, counts.CRITICAL];
+        const colors = ['#16a34a', '#d97706', '#2563eb', '#dc2626'];
+
+        charts.doughnut = new Chart(document.getElementById('doughnutChart'), {
+            type: 'doughnut',
+            data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 2 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+
+        const numeric = metrics.filter(m => m.numericValue != null && m.maxReference != null && m.maxReference > 0).slice(0, 8);
+        const barLabels = numeric.map(m => m.name.length > 16 ? m.name.slice(0, 15) + '…' : m.name);
+        const barVals = numeric.map(m => Math.round((m.numericValue / m.maxReference) * 100));
+        const barColors = numeric.map(m =>
+            m.status === 'NORMAL' ? '#16a34a' : m.status === 'LOW' ? '#2563eb' : m.status === 'CRITICAL' ? '#dc2626' : '#d97706'
+        );
+
+        charts.bar = new Chart(document.getElementById('barChart'), {
+            type: 'bar',
+            data: {
+                labels: barLabels,
+                datasets: [{ label: '% of Max Normal', data: barVals, backgroundColor: barColors, borderRadius: 6 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, title: { display: true, text: '% (100% = Upper Limit)' } } }
+            }
+        });
+
+        charts.polar = new Chart(document.getElementById('polarChart'), {
+            type: 'polarArea',
+            data: { labels, datasets: [{ data: values, backgroundColor: ['rgba(22,163,74,0.7)', 'rgba(217,119,6,0.7)', 'rgba(37,99,235,0.7)', 'rgba(220,38,38,0.7)'] }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    function renderMetricCards(metrics) {
+        const container = document.getElementById('metricCards');
+        container.innerHTML = '';
+        metrics.forEach(m => {
+            const st = m.status || 'UNKNOWN';
+            let posPct = 50;
+            if (st === 'LOW') posPct = 12;
+            else if (st === 'HIGH') posPct = 85;
+            else if (st === 'CRITICAL') posPct = 95;
+            else if (m.numericValue != null && m.minReference != null && m.maxReference != null && m.maxReference > m.minReference) {
+                const ratio = (m.numericValue - m.minReference) / (m.maxReference - m.minReference);
+                posPct = Math.max(5, Math.min(95, 25 + ratio * 50));
+            }
+
+            const card = document.createElement('div');
+            card.className = `metric-card border-${st}`;
+            card.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+                    <strong style="font-size:1.05rem;">${escapeHtml(m.name)}</strong>
+                    <span class="badge status-${escapeHtml(st)}">${statusIcon(st)} ${escapeHtml(statusLabel(st))}</span>
+                </div>
+                <div style="font-size:1.3rem; font-weight:800; margin-top:0.4rem;">
+                    ${escapeHtml(m.value)} <span style="font-size:0.9rem; font-weight:600; color:var(--muted);">${escapeHtml(m.unit || '')}</span>
+                </div>
+                <div style="font-size:0.84rem; color:var(--muted);">
+                    ${escapeHtml(t('safeZone'))}: <strong>${escapeHtml(m.referenceRange || '—')}</strong>
+                </div>
+                <div class="gauge-track"><div class="gauge-dot" style="left:${posPct}%;"></div></div>
+                <div class="gauge-labels">
+                    <span>${escapeHtml(t('lowZone'))}</span>
+                    <span>${escapeHtml(t('normal'))}</span>
+                    <span>${escapeHtml(t('highZone'))}</span>
+                </div>
+                <p style="margin:0.65rem 0 0 0; font-size:0.92rem;">${escapeHtml(m.explanation || '')}</p>
+                ${m.simpleAnalogy ? `<div class="analogy-box">💡 ${escapeHtml(m.simpleAnalogy)}</div>` : ''}
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+    }
+
+    applyTranslations();
+    loadHistory();
+</script>
+</body>
+</html>

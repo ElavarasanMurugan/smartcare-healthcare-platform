@@ -1,0 +1,26 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: ocr-medical-scanner
+  config:
+    import: optional:file:.env[.properties]
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+
+app:
+  gemini:
+    base-url: https://generativelanguage.googleapis.com/v1beta
+    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    api-keys:
+      - ${OCR_1_API_KEY:}
+      - ${OCR_2_API_KEY:}
+      - ${OCR_3_API_KEY:}
+      - ${OCR_4_API_KEY:}
+  supabase:
+    url: ${SUPABASE_URL:https://qxvqmybwbvtjlmfgpatb.supabase.co}
+    key: ${SUPABASE_PUBLISHABLE_KEY:sb_publishable_lafTNQOkJJvCtm7tMBYaNA_qZcS-5oj}
+    table: ${SUPABASE_TABLE:medical_reports}
